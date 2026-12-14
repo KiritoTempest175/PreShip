@@ -10,9 +10,15 @@ id_rsa
 id_dsa
 id_ecdsa
 id_ed25519
+pypl.txt
+pypi.txt
+.pypirc
 
 # ---- PreShip output ----
 preship-report.html
+*-report.html
+PRESHIP_REPORT.md
+*.log
 
 # ---- Python ----
 __pycache__/

@@ -38,15 +38,15 @@ Students, hackathon teams, and small engineering teams push to public repositori
 
 | Component | Owner | Status |
 |---|---|---|
-| Shared models (`models.py`) | Member A | Done |
-| Secret scanner + rules (`scanner.py`, `rules.json`) | Member A | Done |
-| `.preshipignore` + inline ignores | Member A | Done |
-| Pre-push hook (`hooks.py`) | Member A | Done |
-| CLI `check` / `install-hook` / `fix-readme` (`cli.py`) | Member B | Done |
-| License auditor (`licenses.py`) | Member B | Done |
-| README auditor / `fix-readme` (`readme_gen.py`) | Member B | Done |
-| HTML report (`html_report.py`, `--html`) | Member B | Done |
-| GitHub Action (`action.yml`) | Member B | Done |
+| Shared models (`models.py`) | Muhammad Huzaifa Zaman | Done |
+| Secret scanner + rules (`scanner.py`, `rules.json`) | Muhammad Huzaifa Zaman | Done |
+| `.preshipignore` + inline ignores | Muhammad Huzaifa Zaman | Done |
+| Pre-push hook (`hooks.py`) | Muhammad Huzaifa Zaman | Done |
+| HTML report (`html_report.py`, `--html`) | Muhammad Huzaifa Zaman | Done |
+| CLI `check` / `install-hook` / `fix-readme` (`cli.py`) | Muhammad Ijlal Asif | Done |
+| License auditor (`licenses.py`) | Muhammad Ijlal Asif | Done |
+| README auditor / `fix-readme` (`readme_gen.py`) | Muhammad Ijlal Asif | Done |
+| GitHub Action (`action.yml`) | Muhammad Ijlal Asif | Done |
 
 ## Technology Stack
 
@@ -107,19 +107,27 @@ flowchart LR
 
 Requires **Python 3.10+** and **git**.
 
+Install from PyPI:
+
 ```bash
-git clone https://github.com/KiritoTempest175/PreShip.git
-cd preship
-python -m venv .venv
-# macOS/Linux:  source .venv/bin/activate
-# Windows:      .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install preship-cli
 ```
 
 Or install directly from GitHub:
 
 ```bash
 pip install git+https://github.com/KiritoTempest175/PreShip.git
+```
+
+Or clone and install locally in editable mode:
+
+```bash
+git clone https://github.com/KiritoTempest175/PreShip.git
+cd PreShip
+python -m venv .venv
+# macOS/Linux:  source .venv/bin/activate
+# Windows:      .venv\Scripts\activate
+pip install -e .        # or pip install -e ".[dev]" for testing & build tools
 ```
 
 ## Usage
@@ -189,6 +197,44 @@ jobs:
 | `preship install-hook` | Hook installed | Not a git repository / error |
 | `preship fix-readme` | README updated | Error |
 
+## Demo
+
+Catching a leaked secret before `git push` (with automatic masking) and verifying a clean run with an HTML report:
+
+```text
+$ preship check .
+╭─────────────────────────── PreShip Summary ────────────────────────────╮
+│ Repository:    /path/to/my-app                                         │
+│ Repo License:  MIT                                                     │
+│ Dependencies:  4 (4 PyPI, 0 npm)                                       │
+│ Findings:      1 HIGH, 0 MEDIUM, 0 LOW (scanned in 0.14s)              │
+╰────────────────────────────────────────────────────────────────────────╯
+                                PreShip Findings
+┏━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Severity ┃ Category ┃ Rule           ┃ Location     ┃ Message                             ┃
+┡━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ HIGH     │ secret   │ AWS_ACCESS_KEY │ src/app.py:4 │ AWS Access Key ID detected:         │
+│          │          │                │              │ AKIA****MPLE. Deactivate the key... │
+└──────────┴──────────┴────────────────┴──────────────┴─────────────────────────────────────┘
+╭──────────────────────────────── PreShip ────────────────────────────────╮
+│ FAIL 1 HIGH, 0 MEDIUM, 0 LOW                                            │
+╰─────────────────────────────────────────────────────────────────────────╯
+
+$ preship check . --html preship-report.html
+╭─────────────────────────── PreShip Summary ────────────────────────────╮
+│ Repository:    /path/to/my-app                                         │
+│ Repo License:  MIT                                                     │
+│ Dependencies:  4 (4 PyPI, 0 npm)                                       │
+│ Findings:      0 HIGH, 0 MEDIUM, 0 LOW (scanned in 0.12s)              │
+╰────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────── PreShip ────────────────────────────────╮
+│ PASS No issues found.                                                   │
+╰─────────────────────────────────────────────────────────────────────────╯
+HTML report written to: /path/to/my-app/preship-report.html
+```
+
+The `--html` flag writes a standalone dark-mode HTML5 dashboard (`preship-report.html`) summarizing repository license status, severity-badged findings, and third-party dependency licenses for local inspection or demo review.
+
 ## Development
 
 ```bash
@@ -203,10 +249,8 @@ The test fixtures build fake credentials at runtime from string fragments. The t
 
 | Member | Role | Contributions |
 |---|---|---|
-| **Member A** (`@member-a`) | Security & Reporting | `models.py`, `scanner.py`, `rules.json`, `.preshipignore` & inline ignores, `hooks.py`, `html_report.py`, `tests/test_scanner.py`, `tests/test_hooks.py` |
-| **Member B** (`@member-b`) | Compliance, CLI & CI | `licenses.py`, `readme_gen.py`, `cli.py`, `action.yml`, `tests/test_licenses.py` |
-
-Work happened on `feat/security-and-reports` (Member A) and `feat/compliance-and-cli` (Member B), merged into `main` via Pull Requests.
+| **Muhammad Huzaifa Zaman** (`@KiritoTempest175`) | Security & Reporting | `models.py`, `scanner.py`, `rules.json`, `.preshipignore` & inline ignores, `hooks.py`, `html_report.py`, `tests/test_scanner.py`, `tests/test_hooks.py` |
+| **Muhammad Ijlal Asif** | Compliance, CLI & CI | `licenses.py`, `readme_gen.py`, `cli.py`, `action.yml`, `.github/workflows/preship.yml`, `tests/test_licenses.py`, `tests/test_readme_gen.py`, `tests/test_cli.py` |
 
 ## Roadmap
 
@@ -217,16 +261,3 @@ Work happened on `feat/security-and-reports` (Member A) and `feat/compliance-and
 ## License
 
 PreShip is released under the [MIT License](LICENSE).
-
-## Acknowledgements
-
-Built for **AWS x IEEE HACKDAY 2026** (Track 2: Developer Tools & Open-Source Infrastructure). Third-party libraries (this table is maintained by `preship fix-readme`):
-
-<!-- PRESHIP:START -->
-| Package | Ecosystem | License |
-|---|---|---|
-| typer | PyPI | MIT |
-| rich | PyPI | MIT |
-| httpx | PyPI | BSD-3-Clause |
-| tomli | PyPI | MIT |
-<!-- PRESHIP:END -->

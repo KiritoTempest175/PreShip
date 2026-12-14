@@ -17,7 +17,7 @@ from preship.models import CATEGORY_README, Dependency, Finding
 
 START_MARKER = "<!-- PRESHIP:START -->"
 END_MARKER = "<!-- PRESHIP:END -->"
-REQUIRED_SECTIONS: tuple[str, ...] = ("Setup", "Usage", "License", "Acknowledgements")
+REQUIRED_SECTIONS: tuple[str, ...] = ("Setup", "Usage", "License")
 
 # Synonym keywords accepted for each required section heading (case-insensitive)
 _SECTION_KEYWORDS: dict[str, tuple[str, ...]] = {
@@ -121,7 +121,7 @@ def audit_readme(root_path: str | Path) -> list[Finding]:
                 rule_id="MISSING_README",
                 message=(
                     "README.md is missing. Create a README.md with Setup/Installation, "
-                    "Usage, License, and Acknowledgements sections."
+                    "Usage, and License sections."
                 ),
             )
         ]

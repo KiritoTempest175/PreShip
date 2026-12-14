@@ -30,8 +30,7 @@ def test_audit_readme_passes_when_all_required_sections_present(tmp_path: Path) 
         "# Cool Project\n\n"
         "## Installation\n`pip install .`\n\n"
         "## Usage\n`cool run`\n\n"
-        "## License\nMIT\n\n"
-        "## Acknowledgements\nThanks!\n",
+        "## License\nMIT\n",
         encoding="utf-8",
     )
     assert audit_readme(tmp_path) == []
@@ -50,12 +49,12 @@ def test_audit_readme_flags_missing_sections_and_ignores_code_fences(tmp_path: P
         encoding="utf-8",
     )
     findings = audit_readme(tmp_path)
-    assert len(findings) == 3
+    assert len(findings) == 2
     assert all(f.severity == "MEDIUM" and f.rule_id == "MISSING_README_SECTION" for f in findings)
     combined = " ".join(f.message for f in findings)
     assert "Usage" in combined
     assert "License" in combined
-    assert "Acknowledgements" in combined
+    assert "Acknowledgements" not in combined
 
 
 def test_update_acknowledgements_replaces_between_markers_and_is_idempotent(tmp_path: Path) -> None:

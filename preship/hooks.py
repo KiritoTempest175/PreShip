@@ -36,7 +36,7 @@ elif command -v preship >/dev/null 2>&1; then
     preship check "$REPO_ROOT"
 else
     echo "preship: PreShip not found (tried $PRESHIP_PYTHON and 'preship' on PATH)." >&2
-    echo "preship: install it with 'pip install preship', or bypass once with 'git push --no-verify'." >&2
+    echo "preship: install it with 'pip install preship-cli', or bypass once with 'git push --no-verify'." >&2
     exit 1
 fi
 status=$?

@@ -4,8 +4,8 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "preship"
-version = "0.1.0"
+name = "preship-cli"
+version = "0.1.2"
 description = "Pre-push safety net: blocks leaked secrets, audits license compliance, and auto-generates README acknowledgements."
 readme = "README.md"
 license = "MIT"
@@ -33,8 +33,18 @@ dependencies = [
     "tomli>=2.0.0; python_version < '3.11'",
 ]
 
+[project.urls]
+Homepage = "https://github.com/KiritoTempest175/PreShip"
+Repository = "https://github.com/KiritoTempest175/PreShip"
+Issues = "https://github.com/KiritoTempest175/PreShip/issues"
+
 [project.optional-dependencies]
-dev = ["pytest>=8.0.0", "tomli>=2.0.0"]
+dev = [
+    "pytest>=8.0.0",
+    "tomli>=2.0.0",
+    "build>=1.2.0",
+    "twine>=6.1.0",
+]
 
 [project.scripts]
 preship = "preship.cli:app"
