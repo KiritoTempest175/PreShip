@@ -1,0 +1,21 @@
+name: PreShip CI & Self-Audit
+
+on:
+  push:
+    branches: ["main", "feat/**"]
+  pull_request:
+
+jobs:
+  audit-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run PreShip Composite Action (Self-Audit)
+        uses: ./
+
+      - name: Run Unit & Integration Tests
+        run: |
+          pip install -e ".[dev]"
+          pytest -v

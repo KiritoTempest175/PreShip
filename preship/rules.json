@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "secret_rules": [
+    {
+      "id": "AWS_ACCESS_KEY",
+      "name": "AWS Access Key ID",
+      "severity": "HIGH",
+      "pattern": "\\b((?:AKIA|ASIA)[0-9A-Z]{16})\\b",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Deactivate the key in AWS IAM, then load credentials from env vars or an AWS profile."
+    },
+    {
+      "id": "AWS_SECRET_KEY",
+      "name": "AWS Secret Access Key",
+      "severity": "HIGH",
+      "pattern": "(?i)(?<![A-Za-z0-9])aws[A-Za-z0-9_.\\-]{0,30}(?:secret|private)[A-Za-z0-9_.\\-]{0,30}['\"]?\\s*(?::=|=>|=|:)\\s*['\"]?([A-Za-z0-9/+]{40})(?![A-Za-z0-9/+=])",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Rotate the secret in AWS IAM and read it from the environment or a secrets manager."
+    },
+    {
+      "id": "GITHUB_TOKEN",
+      "name": "GitHub Token (classic PAT / OAuth / App)",
+      "severity": "HIGH",
+      "pattern": "\\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36})\\b",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Revoke it at github.com/settings/tokens and use ${{ secrets.* }} or env vars instead."
+    },
+    {
+      "id": "GITHUB_FINE_GRAINED_PAT",
+      "name": "GitHub Fine-Grained Personal Access Token",
+      "severity": "HIGH",
+      "pattern": "\\b(github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59})\\b",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Revoke it at github.com/settings/tokens and use ${{ secrets.* }} or env vars instead."
+    },
+    {
+      "id": "ANTHROPIC_API_KEY",
+      "name": "Anthropic API Key",
+      "severity": "HIGH",
+      "pattern": "(?<![A-Za-z0-9_\\-])(sk-ant-[A-Za-z0-9_\\-]{32,})",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Revoke the key in the Anthropic console and load it from an environment variable."
+    },
+    {
+      "id": "OPENAI_API_KEY",
+      "name": "OpenAI API Key",
+      "severity": "HIGH",
+      "pattern": "(?<![A-Za-z0-9_\\-])(sk-(?!ant-)(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\\-]{32,})",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Revoke the key at platform.openai.com/api-keys and load it from an environment variable."
+    },
+    {
+      "id": "STRIPE_LIVE_KEY",
+      "name": "Stripe Live Secret/Restricted Key",
+      "severity": "HIGH",
+      "pattern": "\\b((?:sk|rk)_live_[0-9A-Za-z]{24,})\\b",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Roll the key in the Stripe dashboard immediately and load it from an environment variable."
+    },
+    {
+      "id": "STRIPE_TEST_KEY",
+      "name": "Stripe Test Secret/Restricted Key",
+      "severity": "MEDIUM",
+      "pattern": "\\b((?:sk|rk)_test_[0-9A-Za-z]{24,})\\b",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Test keys are lower risk but still grant API access; move it to an environment variable."
+    },
+    {
+      "id": "SLACK_TOKEN",
+      "name": "Slack Token",
+      "severity": "HIGH",
+      "pattern": "\\b(xox[baprs]-[0-9A-Za-z\\-]{10,})",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Revoke the token in your Slack app settings and load it from an environment variable."
+    },
+    {
+      "id": "GOOGLE_API_KEY",
+      "name": "Google API Key",
+      "severity": "HIGH",
+      "pattern": "\\b(AIza[0-9A-Za-z_\\-]{35})",
+      "secret_group": 1,
+      "skip_placeholders": false,
+      "remediation": "Delete or restrict the key in Google Cloud Console and load it from an environment variable."
+    },
+    {
+      "id": "PRIVATE_KEY",
+      "name": "Private Key Block",
+      "severity": "HIGH",
+      "pattern": "-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----",
+      "secret_group": 0,
+      "skip_placeholders": false,
+      "remediation": "Remove the key from the repo, generate a new key pair, and keep private keys out of version control."
+    },
+    {
+      "id": "GENERIC_CREDENTIAL",
+      "name": "Hardcoded Credential",
+      "severity": "MEDIUM",
+      "pattern": "(?i)(?<![A-Za-z0-9_.\\-])[A-Za-z0-9_.\\-]{0,40}?(?:password|passwd|pwd|secret|secret[_\\-]?key|token|api[_\\-]?key|apikey|access[_\\-]?key|private[_\\-]?key|client[_\\-]?secret|auth[_\\-]?token|credentials?)['\"]?\\s*(?::=|=>|=|:)\\s*['\"]([^'\"\\s]{6,})['\"]",
+      "secret_group": 1,
+      "skip_placeholders": true,
+      "remediation": "Move the value to an environment variable or secrets manager instead of hardcoding it."
+    }
+  ],
+  "file_rules": [
+    {
+      "id": "ENV_FILE_EXPOSED",
+      "name": "Environment file",
+      "severity": "HIGH",
+      "filename_pattern": "^\\.env(?:\\.[A-Za-z0-9_\\-]+)*$",
+      "exclude_pattern": "(?i)\\.(?:example|sample|template|dist|defaults?|schema)$",
+      "remediation": "Delete it from the repo, add '.env*' to .gitignore, rotate any values inside, and commit a .env.example instead."
+    },
+    {
+      "id": "PRIVATE_KEY_FILE",
+      "name": "SSH private key file",
+      "severity": "HIGH",
+      "filename_pattern": "^id_(?:rsa|dsa|ecdsa|ed25519)$",
+      "exclude_pattern": null,
+      "remediation": "Remove the key file from the repo, rotate the key pair, and add it to .gitignore."
+    }
+  ],
+  "entropy": {
+    "rule_id": "HIGH_ENTROPY_SECRET",
+    "name": "High-entropy string",
+    "threshold": 4.5,
+    "min_length": 20,
+    "assignment_pattern": "(?<![A-Za-z0-9_.\\-])([A-Za-z0-9_.\\-]{1,60})['\"]?\\s*(?::=|=>|=|:)\\s*['\"]([^'\"\\s]{20,})['\"]",
+    "sensitive_name_pattern": "(?i)(?:key|secret|token|passw|pwd|credential|auth|api|private|signature|salt|session|cookie|cert|bearer|access)",
+    "severity_sensitive_name": "HIGH",
+    "severity_other_name": "MEDIUM",
+    "remediation": "If this is a credential, move it to an environment variable; if it is not, add an inline 'preship: ignore' comment."
+  },
+  "placeholders": {
+    "substrings": [
+      "example", "placeholder", "changeme", "change_me", "change-me", "your_", "your-", "yourkey",
+      "dummy", "redacted", "xxxx", "****", "<", ">", "${", "{{", "{", "%(",
+      "process.env", "os.environ", "getenv", "env("
+    ],
+    "exact": ["password", "passwd", "secret", "token", "none", "null", "undefined", "true", "false"]
+  }
+}
