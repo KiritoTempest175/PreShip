@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -250,17 +252,72 @@ def test_cli_check_explicit_open_flag_generates_and_opens_report(tmp_path: Path)
 
 
 def test_cli_help_command_lists_all_commands() -> None:
-    res = runner.invoke(app, ["help"])
+    res = runner.invoke(app, ["help"], env={"COLUMNS": "160"})
     assert res.exit_code == 0
     out = _norm(res.output)
     assert "PreShip Command Guide" in out
-    for expected in (
+    expected_commands = (
         "preship check",
-        "--offline",
-        "--json",
+        "preship check path/to/repo --offline",
+        "preship check --tracked-only",
+        "preship check --no-cache",
+        "preship check --html",
+        "preship check --html-out custom.html",
+        "preship check --open / --no-open",
+        "preship check --no-html",
+        "preship check --json",
         "preship install-hook",
         "preship fix-readme",
+        "preship fix-readme --offline --no-cache",
         "preship help",
         "preship --version",
-    ):
-        assert expected in out
+    )
+    cursor = -1
+    for expected in expected_commands:
+        idx = out.find(expected, cursor + 1)
+        assert idx > cursor, f"Missing or out-of-order command in `preship help`: {expected!r}"
+        cursor = idx
+
+
+def test_python_m_preship_runs_from_other_folder_with_spaces(tmp_path: Path) -> None:
+    project_dir = tmp_path / "My External Project"
+    project_dir.mkdir()
+    make_clean_repo(project_dir)
+
+    version_proc = subprocess.run(
+        [sys.executable, "-m", "preship", "--version"],
+        cwd=project_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    assert version_proc.returncode == 0
+    assert __version__ in version_proc.stdout
+
+    help_proc = subprocess.run(
+        [sys.executable, "-m", "preship", "help"],
+        cwd=project_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    assert help_proc.returncode == 0
+    assert "PreShip Command Guide" in _norm(help_proc.stdout)
+
+    check_proc = subprocess.run(
+        [sys.executable, "-m", "preship", "check", "--offline", "--no-html", "--json"],
+        cwd=project_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    assert check_proc.returncode == 0
+    payload = json.loads(check_proc.stdout)
+    assert payload["exit_code"] == 0
+    assert Path(payload["repository"]).resolve() == project_dir.resolve()

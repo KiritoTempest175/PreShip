@@ -416,48 +416,60 @@ def install_hook(path: Path = _PATH_ARG) -> None:
 
 COMMAND_GUIDE: tuple[tuple[str, str], ...] = (
     (
-        "preship check [PATH]",
-        "Audit secrets, licenses, and README; auto-opens the HTML report in interactive terminals.",
+        "preship check",
+        "Audit current repo; exits 1 on HIGH findings",
     ),
     (
-        "preship check --offline",
-        "Audit using local metadata and cache only (no internet required).",
+        "preship check path/to/repo --offline",
+        "Audit using local metadata + cache only (no network)",
     ),
     (
         "preship check --tracked-only",
-        "Scan only git-tracked files and skip untracked scratch files.",
-    ),
-    (
-        "preship check --json",
-        "Output machine-readable JSON results for CI pipelines and IDE tooling.",
-    ),
-    (
-        "preship check --html / --no-html",
-        "Force or skip exporting preship-report.html (use --html-out <FILE> for a custom path).",
-    ),
-    (
-        "preship check --open / --no-open",
-        "Force or skip auto-opening the HTML dashboard in your browser.",
+        "Scan only git-tracked files (skips untracked scratch files)",
     ),
     (
         "preship check --no-cache",
-        "Bypass the 7-day on-disk license lookup cache.",
+        "Bypass the 7-day on-disk license cache",
     ),
     (
-        "preship install-hook [PATH]",
-        "Install a git pre-push hook that blocks git push on HIGH severity findings.",
+        "preship check --html",
+        "Export preship-report.html in target dir",
     ),
     (
-        "preship fix-readme [PATH]",
-        "Auto-generate or update the third-party acknowledgements table in README.md.",
+        "preship check --html-out custom.html",
+        "Override the HTML report destination",
+    ),
+    (
+        "preship check --open / --no-open",
+        "Force-open or skip auto-opening HTML in browser",
+    ),
+    (
+        "preship check --no-html",
+        "Skip generating preship-report.html",
+    ),
+    (
+        "preship check --json",
+        "Emit machine-readable JSON for CI/tooling",
+    ),
+    (
+        "preship install-hook",
+        "Block `git push` when HIGH findings exist",
+    ),
+    (
+        "preship fix-readme",
+        "Generate/update the README acknowledgements table",
+    ),
+    (
+        "preship fix-readme --offline --no-cache",
+        "Update README without network or license cache",
     ),
     (
         "preship help",
-        "Show this ordered quick-reference guide of all commands and features.",
+        "Show all commands with one-line descriptions",
     ),
     (
         "preship --version",
-        "Print the installed PreShip version.",
+        "Show the installed PreShip version",
     ),
 )
 

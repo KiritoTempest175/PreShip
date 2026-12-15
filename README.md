@@ -107,11 +107,19 @@ flowchart LR
 
 Requires **Python 3.10+** and **git**.
 
-Install from PyPI:
+Install from PyPI (recommended globally with `pipx`, or via `pip`):
 
 ```bash
+pipx install preship-cli
+# or
 pip install preship-cli
 ```
+
+> **Windows Note:** If `'preship' is not recognized` when running from other project folders, a non-admin `pip install` likely placed `preship.exe` in your user `Scripts` folder. Find it with:
+> ```powershell
+> python -c "import sysconfig; print(sysconfig.get_path('scripts', 'nt_user'))"
+> ```
+> Add that folder to your User `PATH` and open a new terminal, or run `python -m preship check` from any folder right away.
 
 Or install directly from GitHub:
 
