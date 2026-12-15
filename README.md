@@ -28,7 +28,7 @@ Students, hackathon teams, and small engineering teams push to public repositori
 | **Automated README attribution** | `preship fix-readme` audits required README sections and writes a dependency/license table between `PRESHIP` markers. |
 | **Pre-push hook** | `preship install-hook` makes every `git push` run `preship check` and blocks the push on HIGH severity findings. |
 | **GitHub Action** | A composite `action.yml` runs the same audit on every push and Pull Request. |
-| **HTML report** | `preship check --html preship-report.html` exports a standalone dark-mode HTML report. |
+| **HTML report** | `preship check --html` exports a standalone dark-mode HTML report (`preship-report.html`). |
 
 **Language agnostic:** secret scanning, ignore rules, license detection, README checks, and the git hook work on repositories in *any* language. Only dependency parsing is ecosystem-specific (Python and Node.js for the MVP).
 
@@ -134,10 +134,14 @@ pip install -e .        # or pip install -e ".[dev]" for testing & build tools
 
 ```bash
 preship check                              # Audit current repo; exits 1 on HIGH findings
-preship check path/to/repo --offline       # Audit using local metadata only (no network)
-preship check --html preship-report.html   # Also export a standalone HTML report
+preship check path/to/repo --offline       # Audit using local metadata + cache only (no network)
+preship check --tracked-only               # Scan only git-tracked files (skips untracked scratch files)
+preship check --no-cache                   # Bypass the 7-day on-disk license cache
+preship check --html                       # Export preship-report.html in target dir
+preship check --html-out custom.html       # Override the HTML report destination
 preship install-hook                       # Block `git push` when HIGH findings exist
 preship fix-readme                         # Generate/update the README acknowledgements table
+preship fix-readme --offline --no-cache    # Update README without network or license cache
 preship --version
 ```
 
@@ -148,6 +152,7 @@ preship install-hook
 git push        # PreShip runs first; the push is aborted if a HIGH finding exists
 ```
 
+- The hook runs `preship check "$REPO_ROOT" --tracked-only`, so untracked scratch files do not block a push.
 - An existing, non-PreShip `pre-push` hook is saved as `.git/hooks/pre-push.backup`.
 - The hook remembers the Python interpreter it was installed with, so it works even when your virtualenv is not activated.
 - Emergency bypass (not recommended): `git push --no-verify`.
@@ -220,7 +225,7 @@ $ preship check .
 │ FAIL 1 HIGH, 0 MEDIUM, 0 LOW                                            │
 ╰─────────────────────────────────────────────────────────────────────────╯
 
-$ preship check . --html preship-report.html
+$ preship check . --html
 ╭─────────────────────────── PreShip Summary ────────────────────────────╮
 │ Repository:    /path/to/my-app                                         │
 │ Repo License:  MIT                                                     │
@@ -245,12 +250,17 @@ preship check .     # Dogfooding: PreShip must pass on its own repo
 
 The test fixtures build fake credentials at runtime from string fragments. The test files therefore never contain a secret verbatim, and `preship check .` stays clean without ignoring `tests/` wholesale.
 
+<!-- TODO(human): confirm Team Contributions match real commit authorship before submitting -->
 ## Team Contributions
 
 | Member | Role | Contributions |
 |---|---|---|
 | **Muhammad Huzaifa Zaman** (`@KiritoTempest175`) | Security & Reporting | `models.py`, `scanner.py`, `rules.json`, `.preshipignore` & inline ignores, `hooks.py`, `html_report.py`, `tests/test_scanner.py`, `tests/test_hooks.py` |
 | **Muhammad Ijlal Asif** | Compliance, CLI & CI | `licenses.py`, `readme_gen.py`, `cli.py`, `action.yml`, `.github/workflows/preship.yml`, `tests/test_licenses.py`, `tests/test_readme_gen.py`, `tests/test_cli.py` |
+
+## Limitations
+
+PreShip scans current file contents (or git-tracked files when `--tracked-only` is passed), not git commit history. A secret that was committed and later deleted from the working tree is not detected; diff- and history-aware scanning is on the roadmap.
 
 ## Roadmap
 
@@ -261,3 +271,18 @@ The test fixtures build fake credentials at runtime from string fragments. The t
 ## License
 
 PreShip is released under the [MIT License](LICENSE).
+
+## Acknowledgements
+
+PreShip is built on top of open-source Python tooling including **Typer** (CLI), **Rich** (terminal output), **httpx** (registry lookups), **tomli** (Python 3.10 TOML fallback), **setuptools** (packaging), **pytest** (testing), and **ruff** (linting).
+
+<!-- TODO(human): add Kiro/AWS usage if applicable -->
+
+<!-- PRESHIP:START -->
+| Package | Ecosystem | License |
+|---|---|---|
+| typer | PyPI | MIT |
+| rich | PyPI | MIT |
+| httpx | PyPI | BSD-3-Clause |
+| tomli | PyPI | MIT |
+<!-- PRESHIP:END -->

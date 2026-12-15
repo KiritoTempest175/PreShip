@@ -1,4 +1,4 @@
-"""README auditor & acknowledgements generator (Member B).
+"""README auditor & acknowledgements generator.
 
 Public API
 ----------
@@ -17,7 +17,7 @@ from preship.models import CATEGORY_README, Dependency, Finding
 
 START_MARKER = "<!-- PRESHIP:START -->"
 END_MARKER = "<!-- PRESHIP:END -->"
-REQUIRED_SECTIONS: tuple[str, ...] = ("Setup", "Usage", "License")
+REQUIRED_SECTIONS: tuple[str, ...] = ("Setup", "Usage", "License", "Acknowledgements")
 
 # Synonym keywords accepted for each required section heading (case-insensitive)
 _SECTION_KEYWORDS: dict[str, tuple[str, ...]] = {
@@ -121,7 +121,7 @@ def audit_readme(root_path: str | Path) -> list[Finding]:
                 rule_id="MISSING_README",
                 message=(
                     "README.md is missing. Create a README.md with Setup/Installation, "
-                    "Usage, and License sections."
+                    "Usage, License, and Acknowledgements sections."
                 ),
             )
         ]
@@ -202,10 +202,11 @@ def update_acknowledgements(root_path: str | Path, deps: Iterable[Dependency]) -
         updated = normalized[:start_idx] + block + normalized[after_end:]
     else:
         base = normalized.rstrip()
-        if base:
-            updated = f"{base}\n\n## Acknowledgements\n\n{block}\n"
-        else:
-            updated = f"## Acknowledgements\n\n{block}\n"
+        updated = (
+            f"{base}\n\n## Acknowledgements\n\n{block}\n"
+            if base
+            else f"## Acknowledgements\n\n{block}\n"
+        )
 
     if not updated.endswith("\n"):
         updated += "\n"

@@ -1,4 +1,4 @@
-"""Self-contained dark-mode HTML audit report exporter (Member B / CLI --html)."""
+"""Self-contained dark-mode HTML audit report exporter."""
 
 from __future__ import annotations
 
@@ -160,7 +160,11 @@ def render_html_report(
         status_cls, status_text = "status-pass", "PASS — Ready to Ship"
 
     lic_display = report.repo_license or "Missing"
-    lic_cls = "val-high" if not report.repo_license else ("val-medium" if report.repo_license == "UNKNOWN" else "val-ok")
+    lic_cls = (
+        "val-high"
+        if not report.repo_license
+        else ("val-medium" if report.repo_license == "UNKNOWN" else "val-ok")
+    )
 
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     meta_parts = [f"PreShip v{escape(__version__)}", f"Generated {escape(timestamp)}"]
@@ -194,7 +198,10 @@ def render_html_report(
             "</table></div>"
         )
     else:
-        findings_html = '<div class="empty">No issues found. Repository passed all secret, license, and README checks.</div>'
+        findings_html = (
+            '<div class="empty">No issues found. Repository passed all secret, '
+            "license, and README checks.</div>"
+        )
 
     if report.dependencies:
         dep_rows = [
