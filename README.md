@@ -2,6 +2,7 @@
 
 > **Ship code, not secrets.** A pre-push safety net that blocks leaked credentials, audits open-source license compliance, and auto-generates README acknowledgements before your code reaches GitHub.
 
+[![CI](https://github.com/KiritoTempest175/PreShip/actions/workflows/preship.yml/badge.svg)](https://github.com/KiritoTempest175/PreShip/actions/workflows/preship.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Track](https://img.shields.io/badge/AWS%20x%20IEEE%20HACKDAY-Track%202-orange)
@@ -139,6 +140,7 @@ preship check --tracked-only               # Scan only git-tracked files (skips 
 preship check --no-cache                   # Bypass the 7-day on-disk license cache
 preship check --html                       # Export preship-report.html in target dir
 preship check --html-out custom.html       # Override the HTML report destination
+preship check --json                       # Emit machine-readable JSON for CI/tooling
 preship install-hook                       # Block `git push` when HIGH findings exist
 preship fix-readme                         # Generate/update the README acknowledgements table
 preship fix-readme --offline --no-cache    # Update README without network or license cache
@@ -192,7 +194,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: KiritoTempest175/PreShip@main
+        with:
+          offline: "false"
+          html: "false"
+          tracked-only: "false"
+          no-cache: "false"
 ```
+
+All `with:` inputs are optional (`path` defaults to `.`, and the boolean flags default to `"false"`).
 
 ### Exit codes
 
@@ -250,13 +259,12 @@ preship check .     # Dogfooding: PreShip must pass on its own repo
 
 The test fixtures build fake credentials at runtime from string fragments. The test files therefore never contain a secret verbatim, and `preship check .` stays clean without ignoring `tests/` wholesale.
 
-<!-- TODO(human): confirm Team Contributions match real commit authorship before submitting -->
 ## Team Contributions
 
 | Member | Role | Contributions |
 |---|---|---|
 | **Muhammad Huzaifa Zaman** (`@KiritoTempest175`) | Security & Reporting | `models.py`, `scanner.py`, `rules.json`, `.preshipignore` & inline ignores, `hooks.py`, `html_report.py`, `tests/test_scanner.py`, `tests/test_hooks.py` |
-| **Muhammad Ijlal Asif** | Compliance, CLI & CI | `licenses.py`, `readme_gen.py`, `cli.py`, `action.yml`, `.github/workflows/preship.yml`, `tests/test_licenses.py`, `tests/test_readme_gen.py`, `tests/test_cli.py` |
+| **Muhammad Ijlal Asif** (`@ijlal19-pk`) | Compliance, CLI & CI | `licenses.py`, `readme_gen.py`, `cli.py`, `action.yml`, `.github/workflows/preship.yml`, `tests/test_licenses.py`, `tests/test_readme_gen.py`, `tests/test_cli.py`, `tests/test_action.py` |
 
 ## Limitations
 
@@ -275,8 +283,6 @@ PreShip is released under the [MIT License](LICENSE).
 ## Acknowledgements
 
 PreShip is built on top of open-source Python tooling including **Typer** (CLI), **Rich** (terminal output), **httpx** (registry lookups), **tomli** (Python 3.10 TOML fallback), **setuptools** (packaging), **pytest** (testing), and **ruff** (linting).
-
-<!-- TODO(human): add Kiro/AWS usage if applicable -->
 
 <!-- PRESHIP:START -->
 | Package | Ecosystem | License |
