@@ -1,4 +1,4 @@
-"""Git pre-push hook installer (Member A).
+"""Git pre-push hook installer.
 
 ``install_pre_push_hook(repo)`` writes ``.git/hooks/pre-push``, a POSIX shell script
 that runs ``preship check`` and passes on its exit code, so ``git push`` is aborted
@@ -31,9 +31,9 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 echo "preship: scanning $REPO_ROOT before push..." >&2
 
 if [ -x "$PRESHIP_PYTHON" ] && "$PRESHIP_PYTHON" -c "import preship" >/dev/null 2>&1; then
-    "$PRESHIP_PYTHON" -m preship.cli check "$REPO_ROOT"
+    "$PRESHIP_PYTHON" -m preship.cli check "$REPO_ROOT" --tracked-only
 elif command -v preship >/dev/null 2>&1; then
-    preship check "$REPO_ROOT"
+    preship check "$REPO_ROOT" --tracked-only
 else
     echo "preship: PreShip not found (tried $PRESHIP_PYTHON and 'preship' on PATH)." >&2
     echo "preship: install it with 'pip install preship-cli', or bypass once with 'git push --no-verify'." >&2

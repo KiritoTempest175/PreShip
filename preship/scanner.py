@@ -1,4 +1,4 @@
-"""Secret scanner: regex rules + Shannon entropy analysis (Member A).
+"""Secret scanner: regex rules + Shannon entropy analysis.
 
 Public API
 ----------
@@ -13,6 +13,7 @@ Everything runs 100% locally: no file contents or secrets ever leave the machine
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import json
 import math
@@ -379,22 +380,19 @@ def check_sensitive_filename(rel_path: str, rules: RuleSet | None = None) -> lis
     """File-level findings for files that should never be committed (e.g. ``.env``)."""
     rules = rules or load_rules()
     basename = rel_path.rsplit("/", 1)[-1]
-    findings = []
-    for rule in rules.file_rules:
-        if rule.filename_regex.search(basename) and not (
-            rule.exclude_regex and rule.exclude_regex.search(basename)
-        ):
-            findings.append(
-                Finding(
-                    file=rel_path,
-                    line=0,
-                    category=CATEGORY_SECRET,
-                    severity=rule.severity,
-                    rule_id=rule.id,
-                    message=f"{rule.name} '{basename}' would be pushed. {rule.remediation}",
-                )
-            )
-    return findings
+    return [
+        Finding(
+            file=rel_path,
+            line=0,
+            category=CATEGORY_SECRET,
+            severity=rule.severity,
+            rule_id=rule.id,
+            message=f"{rule.name} '{basename}' would be pushed. {rule.remediation}",
+        )
+        for rule in rules.file_rules
+        if rule.filename_regex.search(basename)
+        and not (rule.exclude_regex and rule.exclude_regex.search(basename))
+    ]
 
 
 def _scan_path(path: Path, rel_path: str, rules: RuleSet) -> list[Finding]:
@@ -410,10 +408,8 @@ def scan_file(path: str | Path, root_path: str | Path | None = None, rules: Rule
     path = Path(path)
     rel_path = path.as_posix()
     if root_path is not None:
-        try:
+        with contextlib.suppress(ValueError):
             rel_path = path.resolve().relative_to(Path(root_path).resolve()).as_posix()
-        except ValueError:
-            pass
     return _scan_path(path, rel_path, rules or load_rules())
 
 
@@ -441,14 +437,57 @@ def _git_ignored(root: Path, rel_paths: Sequence[str]) -> set[str]:
     }
 
 
-def iter_repository_files(root_path: str | Path, ignore_patterns: Iterable[str] | None = None) -> Iterator[tuple[str, Path]]:
+def _git_tracked_files(root: Path) -> list[str] | None:
+    """Return tracked relative POSIX paths via ``git ls-files``, or None outside a git repo."""
+    if shutil.which("git") is None:
+        return None
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z"],
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return [
+        p.replace("\\", "/")
+        for p in proc.stdout.decode("utf-8", errors="replace").split("\0")
+        if p
+    ]
+
+
+def iter_repository_files(
+    root_path: str | Path,
+    ignore_patterns: Iterable[str] | None = None,
+    *,
+    tracked_only: bool = False,
+) -> Iterator[tuple[str, Path]]:
     """Yield ``(rel_posix_path, absolute_path)`` for every file that should be scanned.
 
     Skips SKIP_DIRS, .preshipignore matches and, inside a git repo, files covered by
     .gitignore (they can never be pushed, so a local, ignored .env does not block pushes).
+    When ``tracked_only`` is True inside a git repository, only tracked files are yielded.
     """
     root = Path(root_path).resolve()
     patterns = list(load_ignore_patterns(root) if ignore_patterns is None else ignore_patterns)
+
+    if tracked_only:
+        tracked = _git_tracked_files(root)
+        if tracked is not None:
+            for rel in sorted(set(tracked)):
+                parts = rel.split("/")
+                if any(_is_skipped_dir(d) for d in parts[:-1]) or parts[-1] in SKIP_FILES:
+                    continue
+                if is_path_ignored(rel, patterns):
+                    continue
+                full = root / rel
+                if full.is_file():
+                    yield rel, full
+            return
+
     candidates: list[str] = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if not _is_skipped_dir(d))
@@ -465,14 +504,14 @@ def iter_repository_files(root_path: str | Path, ignore_patterns: Iterable[str] 
             yield rel, root / rel
 
 
-def scan_repository(root_path: str | Path = ".") -> list[Finding]:
+def scan_repository(root_path: str | Path = ".", *, tracked_only: bool = False) -> list[Finding]:
     """Scan a repository for leaked secrets and return findings sorted by file and line."""
     root = Path(root_path).resolve()
     if not root.is_dir():
         raise NotADirectoryError(f"Not a directory: {root}")
     rules = load_rules()
     findings: list[Finding] = []
-    for rel, path in iter_repository_files(root):
+    for rel, path in iter_repository_files(root, tracked_only=tracked_only):
         findings.extend(_scan_path(path, rel, rules))
     return sorted(findings, key=lambda f: (f.file, f.line, f.rule_id))
 
