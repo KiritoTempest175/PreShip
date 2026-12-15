@@ -57,6 +57,7 @@ class Dependency:
     name: str  # e.g. "typer"
     ecosystem: str  # "PyPI" | "npm"
     license: str = "Unknown"  # SPDX identifier or "Unknown"
+    source: str = field(default="", compare=False)  # Manifest filename, e.g. "requirements.txt"
 
 
 @dataclass
