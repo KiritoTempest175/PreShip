@@ -72,6 +72,8 @@ _CLF_MPL_RE = re.compile(r"\b(?:mozilla public license|mpl)\b")
 _CLF_MPL2_RE = re.compile(r"\b2\.0\b")
 _CLF_MPL11_RE = re.compile(r"\b1\.1\b")
 _CLF_PSF_RE = re.compile(r"\bpython software foundation\b")
+_CLF_UNLICENSE_RE = re.compile(r"\bunlicense\b")
+_CLF_CC0_RE = re.compile(r"\bcc0\b")
 
 # Direct alias map for short license strings from PyPI, npm, and wheel metadata
 _LICENSE_ALIASES: dict[str, str] = {
@@ -137,8 +139,13 @@ _LICENSE_ALIASES: dict[str, str] = {
     "python software foundation license": "PSF-2.0",
     "unlicense": "Unlicense",
     "the unlicense": "Unlicense",
+    "the unlicense (unlicense)": "Unlicense",
     "0bsd": "0BSD",
     "cc0-1.0": "CC0-1.0",
+    "cc0": "CC0-1.0",
+    "cc0 1.0 universal": "CC0-1.0",
+    "cc0 1.0 universal (cc0 1.0) public domain dedication": "CC0-1.0",
+    "creative commons zero v1.0 universal": "CC0-1.0",
 }
 
 
@@ -170,6 +177,11 @@ _LICENSE_TEXT_RULES: tuple[
     (
         "LGPL-3.0",
         (("gnu lesser general public license", "gnu library general public license"), ("version 3",)),
+        (),
+    ),
+    (
+        "LGPL-2.1",
+        (("gnu lesser general public license", "gnu library general public license"), ("version 2.1", "version 2,")),
         (),
     ),
     ("GPL-3.0", (), (("gnu general public license",), ("version 3",))),
@@ -205,6 +217,10 @@ _LICENSE_TEXT_RULES: tuple[
     ),
     ("BSD-3-Clause", (), (("bsd 3-clause", "bsd-3-clause"),)),
     ("BSD-2-Clause", (), (("bsd 2-clause", "bsd-2-clause"),)),
+    ("Unlicense", (("this is free and unencumbered software released into the public domain",),), ()),
+    ("Unlicense", (), (("^the unlicense", "unlicense.org"),)),
+    ("CC0-1.0", (("cc0 1.0 universal",),), ()),
+    ("CC0-1.0", (("creative commons",), ("public domain dedication", "cc0 1.0")), ()),
 )
 
 
@@ -446,6 +462,10 @@ def _classifier_to_spdx(classifiers: Sequence[str]) -> str:
                 return "MPL-1.1"
         elif _CLF_PSF_RE.search(low):
             return "PSF-2.0"
+        elif _CLF_UNLICENSE_RE.search(low):
+            return "Unlicense"
+        elif _CLF_CC0_RE.search(low):
+            return "CC0-1.0"
     return "Unknown"
 
 

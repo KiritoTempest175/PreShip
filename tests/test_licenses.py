@@ -50,6 +50,29 @@ LGPL3_TEXT = """GNU LESSER GENERAL PUBLIC LICENSE
 Version 3, 29 June 2007
 """
 
+LGPL21_TEXT = """GNU LESSER GENERAL PUBLIC LICENSE
+Version 2.1, February 1999
+
+Copyright (C) 1991, 1999 Free Software Foundation, Inc.
+"""
+
+UNLICENSE_TEXT = """This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+"""
+
+CC0_TEXT = """Creative Commons Legal Code
+
+CC0 1.0 Universal
+
+    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
+    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
+    ATTORNEY-CLIENT RELATIONSHIP.
+"""
+
 BSD3_TEXT = """Redistribution and use in source and binary forms, with or without modification,
 are permitted provided that the following conditions are met:
 1. Redistributions of source code must retain the above copyright notice.
@@ -85,6 +108,9 @@ MPL2_TEXT = """Mozilla Public License Version 2.0
         ("LICENSE.txt", GPL3_TEXT, "GPL-3.0"),
         ("COPYING", GPL2_TEXT, "GPL-2.0"),
         ("LICENSE", LGPL3_TEXT, "LGPL-3.0"),
+        ("LICENSE", LGPL21_TEXT, "LGPL-2.1"),
+        ("LICENSE", UNLICENSE_TEXT, "Unlicense"),
+        ("LICENSE", CC0_TEXT, "CC0-1.0"),
         ("LICENSE", BSD3_TEXT, "BSD-3-Clause"),
         ("LICENSE", BSD2_TEXT, "BSD-2-Clause"),
         ("LICENSE", ISC_TEXT, "ISC"),
@@ -336,6 +362,8 @@ def test_check_conflicts_emits_low_finding_for_unknown_dependency_license() -> N
         ("License :: OSI Approved :: Mozilla Public License 1.1 (MPL 1.1)", "MPL-1.1"),
         ("License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"),
         ("License :: OSI Approved :: BSD License", "BSD-3-Clause"),
+        ("License :: OSI Approved :: The Unlicense (Unlicense)", "Unlicense"),
+        ("License :: OSI Approved :: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication", "CC0-1.0"),
         ("License :: OSI Approved :: Eclipse Public License 2.0 (EPL-2.0)", "Unknown"),
         ("License :: Other :: Permit License", "Unknown"),
         ("License :: Other :: Misc License", "Unknown"),
@@ -469,6 +497,12 @@ def test_identify_license_text_handles_agpl_and_ignores_late_gpl_mentions() -> N
 
     assert identify_license_text("BSD 3-Clause License header only\n" + ("x " * 50)) == "BSD-3-Clause"
     assert identify_license_text("BSD 2-Clause License header only\n" + ("x " * 50)) == "BSD-2-Clause"
+
+    lgpl3_ref_lgpl21 = (
+        "GNU LESSER GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n"
+        "This version incorporates terms of Version 2.1 of the GNU Lesser General Public License.\n"
+    )
+    assert identify_license_text(lgpl3_ref_lgpl21) == "LGPL-3.0"
 
 
 @pytest.mark.parametrize(
