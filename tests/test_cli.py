@@ -247,3 +247,20 @@ def test_cli_check_explicit_open_flag_generates_and_opens_report(tmp_path: Path)
     assert res.exit_code == 0
     assert report_file.is_file()
     mock_open.assert_called_once_with(report_file.resolve().as_uri())
+
+
+def test_cli_help_command_lists_all_commands() -> None:
+    res = runner.invoke(app, ["help"])
+    assert res.exit_code == 0
+    out = _norm(res.output)
+    assert "PreShip Command Guide" in out
+    for expected in (
+        "preship check",
+        "--offline",
+        "--json",
+        "preship install-hook",
+        "preship fix-readme",
+        "preship help",
+        "preship --version",
+    ):
+        assert expected in out

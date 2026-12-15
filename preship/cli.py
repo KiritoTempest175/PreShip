@@ -414,5 +414,65 @@ def install_hook(path: Path = _PATH_ARG) -> None:
         )
 
 
+COMMAND_GUIDE: tuple[tuple[str, str], ...] = (
+    (
+        "preship check [PATH]",
+        "Audit secrets, licenses, and README; auto-opens the HTML report in interactive terminals.",
+    ),
+    (
+        "preship check --offline",
+        "Audit using local metadata and cache only (no internet required).",
+    ),
+    (
+        "preship check --tracked-only",
+        "Scan only git-tracked files and skip untracked scratch files.",
+    ),
+    (
+        "preship check --json",
+        "Output machine-readable JSON results for CI pipelines and IDE tooling.",
+    ),
+    (
+        "preship check --html / --no-html",
+        "Force or skip exporting preship-report.html (use --html-out <FILE> for a custom path).",
+    ),
+    (
+        "preship check --open / --no-open",
+        "Force or skip auto-opening the HTML dashboard in your browser.",
+    ),
+    (
+        "preship check --no-cache",
+        "Bypass the 7-day on-disk license lookup cache.",
+    ),
+    (
+        "preship install-hook [PATH]",
+        "Install a git pre-push hook that blocks git push on HIGH severity findings.",
+    ),
+    (
+        "preship fix-readme [PATH]",
+        "Auto-generate or update the third-party acknowledgements table in README.md.",
+    ),
+    (
+        "preship help",
+        "Show this ordered quick-reference guide of all commands and features.",
+    ),
+    (
+        "preship --version",
+        "Print the installed PreShip version.",
+    ),
+)
+
+
+@app.command("help")
+def show_help() -> None:
+    """Show all PreShip commands in sequence with a one-line description of each."""
+    table = Table(title="PreShip Command Guide", show_lines=True, expand=False)
+    table.add_column("Command", style="bold cyan", overflow="fold")
+    table.add_column("Description", overflow="fold")
+    for command, description in COMMAND_GUIDE:
+        table.add_row(command, description)
+    console.print(table)
+    console.print("[dim]Tip: Run 'preship <command> --help' for detailed options on any command.[/]")
+
+
 if __name__ == "__main__":  # Enables `python -m preship.cli`, which the git hook uses.
     app()

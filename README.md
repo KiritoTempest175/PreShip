@@ -146,6 +146,7 @@ preship check --json                       # Emit machine-readable JSON for CI/t
 preship install-hook                       # Block `git push` when HIGH findings exist
 preship fix-readme                         # Generate/update the README acknowledgements table
 preship fix-readme --offline --no-cache    # Update README without network or license cache
+preship help                               # Show all commands with one-line descriptions
 preship --version
 ```
 
