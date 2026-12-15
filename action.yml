@@ -14,6 +14,18 @@ inputs:
     description: "Set to 'true' to skip live PyPI/npm registry queries and use local package metadata only."
     required: false
     default: "false"
+  html:
+    description: "Set to 'true' to export a standalone HTML report (preship-report.html)."
+    required: false
+    default: "false"
+  tracked-only:
+    description: "Set to 'true' to scan only git-tracked files."
+    required: false
+    default: "false"
+  no-cache:
+    description: "Set to 'true' to bypass the on-disk license lookup cache."
+    required: false
+    default: "false"
 
 runs:
   using: "composite"
@@ -36,9 +48,13 @@ runs:
       env:
         TARGET_PATH: ${{ inputs.path }}
         OFFLINE_MODE: ${{ inputs.offline }}
+        HTML_REPORT: ${{ inputs.html }}
+        TRACKED_ONLY: ${{ inputs.tracked-only }}
+        NO_CACHE: ${{ inputs.no-cache }}
       run: |
-        if [ "$OFFLINE_MODE" = "true" ]; then
-          preship check "$TARGET_PATH" --offline
-        else
-          preship check "$TARGET_PATH"
-        fi
+        args=("$TARGET_PATH")
+        [ "$OFFLINE_MODE" = "true" ] && args+=(--offline)
+        [ "$HTML_REPORT" = "true" ] && args+=(--html)
+        [ "$TRACKED_ONLY" = "true" ] && args+=(--tracked-only)
+        [ "$NO_CACHE" = "true" ] && args+=(--no-cache)
+        preship check "${args[@]}"
