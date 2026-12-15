@@ -41,7 +41,6 @@ Students, hackathon teams, and small engineering teams push to public repositori
 |---|---|---|
 | Shared models (`models.py`) | Muhammad Huzaifa Zaman | Done |
 | Secret scanner + rules (`scanner.py`, `rules.json`) | Muhammad Huzaifa Zaman | Done |
-| `.preshipignore` + inline ignores | Muhammad Huzaifa Zaman | Done |
 | Pre-push hook (`hooks.py`) | Muhammad Huzaifa Zaman | Done |
 | HTML report (`html_report.py`, `--html`) | Muhammad Huzaifa Zaman | Done |
 | CLI `check` / `install-hook` / `fix-readme` (`cli.py`) | Muhammad Ijlal Asif | Done |
