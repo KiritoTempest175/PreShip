@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import sys
 import time
 from pathlib import Path
@@ -123,6 +124,60 @@ def _format_license_badge(repo_license: str | None) -> str:
     return f"[bold green]{escape(repo_license)}[/]"
 
 
+def _sort_findings(findings: list[Finding]) -> list[Finding]:
+    return sorted(
+        findings,
+        key=lambda f: (-SEVERITY_RANK[f.severity], f.file, f.line, f.rule_id),
+    )
+
+
+def build_json_payload(
+    report: AuditReport,
+    root: Path,
+    elapsed: float,
+    *,
+    html_report: Path | None = None,
+) -> dict[str, object]:
+    """Serialize an ``AuditReport`` into a machine-readable JSON dictionary."""
+    sorted_findings = _sort_findings(report.findings)
+    payload: dict[str, object] = {
+        "repository": str(root),
+        "repo_license": report.repo_license,
+        "exit_code": report.exit_code,
+        "elapsed_seconds": round(elapsed, 4),
+        "summary": {
+            "high": report.count("HIGH"),
+            "medium": report.count("MEDIUM"),
+            "low": report.count("LOW"),
+            "total": len(report.findings),
+        },
+        "findings": [
+            {
+                "file": f.file,
+                "line": f.line,
+                "location": f.location,
+                "category": f.category,
+                "severity": f.severity,
+                "rule_id": f.rule_id,
+                "message": f.message,
+            }
+            for f in sorted_findings
+        ],
+        "dependencies": [
+            {
+                "name": d.name,
+                "ecosystem": d.ecosystem,
+                "license": d.license,
+                "source": d.source,
+            }
+            for d in report.dependencies
+        ],
+    }
+    if html_report is not None:
+        payload["html_report"] = str(html_report.resolve())
+    return payload
+
+
 def render_report(report: AuditReport, root: Path, elapsed: float) -> None:
     """Render a Rich summary header, findings table (if any), and status panel."""
     high = report.count("HIGH")
@@ -167,10 +222,7 @@ def render_report(report: AuditReport, root: Path, elapsed: float) -> None:
     table.add_column("Location", overflow="fold")
     table.add_column("Message", overflow="fold")
 
-    sorted_findings = sorted(
-        report.findings,
-        key=lambda f: (-SEVERITY_RANK[f.severity], f.file, f.line, f.rule_id),
-    )
+    sorted_findings = _sort_findings(report.findings)
     for finding in sorted_findings:
         table.add_row(
             Text(finding.severity, style=SEVERITY_STYLES.get(finding.severity, "")),
@@ -228,21 +280,34 @@ def check(
         "--tracked-only",
         help="Only scan git-tracked files (falls back to full walk outside a git repo).",
     ),
+    json_output: bool = typer.Option(
+        False,
+        "--json",
+        help="Emit audit results as machine-readable JSON instead of terminal tables.",
+    ),
 ) -> None:
     """Audit secrets, licenses, dependencies, and README. Exits 1 on HIGH findings."""
     started = time.perf_counter()
     report = run_full_audit(path, offline=offline, use_cache=not no_cache, tracked_only=tracked_only)
     elapsed = time.perf_counter() - started
 
-    render_report(report, path, elapsed)
-
     report_dest = html_out if html_out is not None else (path / "preship-report.html" if html else None)
-    if report_dest is not None:
-        written = render_html_report(report, report_dest, repo_path=path, elapsed_seconds=elapsed)
-        console.print(
-            f"[bold green]HTML report written to:[/] {escape(str(written.resolve()))}",
-            soft_wrap=True,
-        )
+    written = (
+        render_html_report(report, report_dest, repo_path=path, elapsed_seconds=elapsed)
+        if report_dest is not None
+        else None
+    )
+
+    if json_output:
+        payload = build_json_payload(report, path, elapsed, html_report=written)
+        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+    else:
+        render_report(report, path, elapsed)
+        if written is not None:
+            console.print(
+                f"[bold green]HTML report written to:[/] {escape(str(written.resolve()))}",
+                soft_wrap=True,
+            )
 
     raise typer.Exit(code=report.exit_code)
 

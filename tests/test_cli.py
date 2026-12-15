@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -156,3 +157,30 @@ def test_cli_no_cache_flag_accepted_on_check_and_fix_readme(tmp_path: Path) -> N
     assert res_check.exit_code == 0
     assert res_fix.exit_code == 0
     assert all(call.kwargs.get("use_cache") is False for call in mock_fetch.call_args_list)
+
+
+def test_cli_check_json_clean_repo(tmp_path: Path) -> None:
+    make_clean_repo(tmp_path)
+    res = runner.invoke(app, ["check", str(tmp_path), "--offline", "--json"])
+    assert res.exit_code == 0
+    payload = json.loads(res.output)
+    assert payload["repo_license"] == "MIT"
+    assert payload["exit_code"] == 0
+    assert payload["summary"] == {"high": 0, "medium": 0, "low": 0, "total": 0}
+    assert payload["findings"] == []
+    assert any(d["name"] == "typer" and d["license"] == "MIT" for d in payload["dependencies"])
+    assert "html_report" not in payload
+
+
+def test_cli_check_json_failing_repo_with_html(tmp_path: Path) -> None:
+    (tmp_path / "README.md").write_text(CLEAN_README, encoding="utf-8")
+    res = runner.invoke(app, ["check", str(tmp_path), "--offline", "--json", "--html"])
+    assert res.exit_code == 1
+    payload = json.loads(res.output)
+    assert payload["repo_license"] is None
+    assert payload["exit_code"] == 1
+    assert payload["summary"]["high"] >= 1
+    assert any(f["rule_id"] == "MISSING_LICENSE" for f in payload["findings"])
+    report_file = tmp_path / "preship-report.html"
+    assert report_file.is_file()
+    assert payload["html_report"] == str(report_file.resolve())
