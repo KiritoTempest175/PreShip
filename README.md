@@ -29,7 +29,7 @@ Students, hackathon teams, and small engineering teams push to public repositori
 | **Automated README attribution** | `preship fix-readme` audits required README sections and writes a dependency/license table between `PRESHIP` markers. |
 | **Pre-push hook** | `preship install-hook` makes every `git push` run `preship check` and blocks the push on HIGH severity findings. |
 | **GitHub Action** | A composite `action.yml` runs the same audit on every push and Pull Request. |
-| **HTML report** | `preship check --html` exports a standalone dark-mode HTML report (`preship-report.html`). |
+| **HTML report** | Running `preship check` in an interactive terminal automatically exports and opens `preship-report.html` (skipped in CI, git hooks, and `--json`; use `--no-open` or `--no-html` to opt out). |
 
 **Language agnostic:** secret scanning, ignore rules, license detection, README checks, and the git hook work on repositories in *any* language. Only dependency parsing is ecosystem-specific (Python and Node.js for the MVP).
 
@@ -140,6 +140,8 @@ preship check --tracked-only               # Scan only git-tracked files (skips 
 preship check --no-cache                   # Bypass the 7-day on-disk license cache
 preship check --html                       # Export preship-report.html in target dir
 preship check --html-out custom.html       # Override the HTML report destination
+preship check --open / --no-open           # Force-open or skip auto-opening HTML in browser
+preship check --no-html                    # Skip generating preship-report.html
 preship check --json                       # Emit machine-readable JSON for CI/tooling
 preship install-hook                       # Block `git push` when HIGH findings exist
 preship fix-readme                         # Generate/update the README acknowledgements table

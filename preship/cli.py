@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import sys
 import time
+import webbrowser
 from pathlib import Path
 
 import typer
@@ -114,6 +116,21 @@ def run_full_audit(
         findings=all_findings,
         dependencies=dependencies,
     )
+
+
+def _is_interactive_terminal() -> bool:
+    """True when running directly in an interactive terminal (not CI, tests, or git hooks)."""
+    if any(os.environ.get(var) for var in ("CI", "PYTEST_CURRENT_TEST", "GIT_EXEC_PATH")):
+        return False
+    return bool(sys.stdout.isatty())
+
+
+def _open_html_report(report_path: Path) -> bool:
+    """Open the generated HTML report in the user's default browser."""
+    try:
+        return bool(webbrowser.open(report_path.resolve().as_uri()))
+    except (OSError, webbrowser.Error):
+        return False
 
 
 def _format_license_badge(repo_license: str | None) -> str:
@@ -260,15 +277,23 @@ def check(
         "--offline",
         help="Skip live PyPI/npm registry lookups and use local metadata only.",
     ),
-    html: bool = typer.Option(
-        False,
-        "--html",
-        help="Write a self-contained HTML audit report to <PATH>/preship-report.html.",
+    html: bool | None = typer.Option(
+        None,
+        "--html/--no-html",
+        help=(
+            "Write a self-contained HTML audit report to <PATH>/preship-report.html "
+            "(auto-enabled in interactive terminals)."
+        ),
     ),
     html_out: Path | None = typer.Option(
         None,
         "--html-out",
         help="Write the HTML audit report to a custom path instead of <PATH>/preship-report.html.",
+    ),
+    open_browser: bool | None = typer.Option(
+        None,
+        "--open/--no-open",
+        help="Open the HTML audit report in the default browser (auto-enabled in interactive terminals).",
     ),
     no_cache: bool = typer.Option(
         False,
@@ -291,12 +316,24 @@ def check(
     report = run_full_audit(path, offline=offline, use_cache=not no_cache, tracked_only=tracked_only)
     elapsed = time.perf_counter() - started
 
-    report_dest = html_out if html_out is not None else (path / "preship-report.html" if html else None)
+    interactive = _is_interactive_terminal()
+    auto_html = interactive and not json_output
+    if html is False:
+        report_dest = None
+    elif html_out is not None:
+        report_dest = html_out
+    elif html is True or open_browser is True or auto_html:
+        report_dest = path / "preship-report.html"
+    else:
+        report_dest = None
+
     written = (
         render_html_report(report, report_dest, repo_path=path, elapsed_seconds=elapsed)
         if report_dest is not None
         else None
     )
+    should_open = written is not None and (open_browser is True or (open_browser is None and auto_html))
+    opened = _open_html_report(written) if should_open else False
 
     if json_output:
         payload = build_json_payload(report, path, elapsed, html_report=written)
@@ -308,6 +345,8 @@ def check(
                 f"[bold green]HTML report written to:[/] {escape(str(written.resolve()))}",
                 soft_wrap=True,
             )
+            if opened:
+                console.print("[dim]Opened HTML report in your default browser.[/]")
 
     raise typer.Exit(code=report.exit_code)
 

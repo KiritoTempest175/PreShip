@@ -184,3 +184,66 @@ def test_cli_check_json_failing_repo_with_html(tmp_path: Path) -> None:
     report_file = tmp_path / "preship-report.html"
     assert report_file.is_file()
     assert payload["html_report"] == str(report_file.resolve())
+
+
+def test_cli_check_auto_generates_and_opens_html_in_interactive_terminal(tmp_path: Path) -> None:
+    make_clean_repo(tmp_path)
+    report_file = tmp_path / "preship-report.html"
+
+    with (
+        patch("preship.cli._is_interactive_terminal", return_value=True),
+        patch("preship.cli.webbrowser.open", return_value=True) as mock_open,
+    ):
+        res = runner.invoke(app, ["check", str(tmp_path), "--offline"])
+
+    assert res.exit_code == 0
+    assert report_file.is_file()
+    mock_open.assert_called_once_with(report_file.resolve().as_uri())
+    assert "Opened HTML report in your default browser." in _norm(res.output)
+
+
+def test_cli_check_interactive_opt_outs_no_open_no_html_and_json(tmp_path: Path) -> None:
+    dir_no_open = tmp_path / "no_open"
+    dir_no_open.mkdir()
+    make_clean_repo(dir_no_open)
+
+    dir_no_html = tmp_path / "no_html"
+    dir_no_html.mkdir()
+    make_clean_repo(dir_no_html)
+
+    dir_json = tmp_path / "json_only"
+    dir_json.mkdir()
+    make_clean_repo(dir_json)
+
+    with (
+        patch("preship.cli._is_interactive_terminal", return_value=True),
+        patch("preship.cli.webbrowser.open", return_value=True) as mock_open,
+    ):
+        res_no_open = runner.invoke(app, ["check", str(dir_no_open), "--offline", "--no-open"])
+        res_no_html = runner.invoke(app, ["check", str(dir_no_html), "--offline", "--no-html"])
+        res_json = runner.invoke(app, ["check", str(dir_json), "--offline", "--json"])
+
+    assert res_no_open.exit_code == 0
+    assert (dir_no_open / "preship-report.html").is_file()
+
+    assert res_no_html.exit_code == 0
+    assert not (dir_no_html / "preship-report.html").exists()
+
+    assert res_json.exit_code == 0
+    assert not (dir_json / "preship-report.html").exists()
+    payload = json.loads(res_json.output)
+    assert "html_report" not in payload
+
+    mock_open.assert_not_called()
+
+
+def test_cli_check_explicit_open_flag_generates_and_opens_report(tmp_path: Path) -> None:
+    make_clean_repo(tmp_path)
+    report_file = tmp_path / "preship-report.html"
+
+    with patch("preship.cli.webbrowser.open", return_value=True) as mock_open:
+        res = runner.invoke(app, ["check", str(tmp_path), "--offline", "--open"])
+
+    assert res.exit_code == 0
+    assert report_file.is_file()
+    mock_open.assert_called_once_with(report_file.resolve().as_uri())
