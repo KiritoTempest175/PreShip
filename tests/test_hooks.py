@@ -1,4 +1,4 @@
-"""Tests for preship.hooks (Member A)."""
+"""Tests for preship.hooks."""
 
 from __future__ import annotations
 
@@ -58,7 +58,8 @@ def test_install_pre_push_hook_creates_executable_posix_script(tmp_path: Path) -
     assert content.startswith("#!/bin/sh\n")
     assert HOOK_MARKER in content
     assert "preship check" in content
-    assert "-m preship.cli check" in content
+    assert '-m preship.cli check "$REPO_ROOT" --tracked-only' in content
+    assert 'preship check "$REPO_ROOT" --tracked-only' in content
     assert is_preship_hook(installed)
 
 
@@ -135,19 +136,57 @@ def test_cli_install_hook_success_and_missing_git_error(tmp_path: Path) -> None:
     # Failing case: no .git directory
     fail = runner.invoke(app, ["install-hook", str(tmp_path)])
     assert fail.exit_code == 1
-    assert "not a git repository" in fail.output
+    assert "not a git repository" in " ".join(fail.output.split())
 
     # Passing case: valid .git directory
     make_fake_git_repo(tmp_path)
     ok = runner.invoke(app, ["install-hook", str(tmp_path)])
     assert ok.exit_code == 0
-    assert "Installed" in ok.output
+    assert "Installed" in " ".join(ok.output.split())
     assert (tmp_path / ".git" / "hooks" / "pre-push").is_file()
+
+
+def test_cli_install_hook_wrapped_long_path_at_80_columns(tmp_path: Path) -> None:
+    nested = tmp_path / ("a" * 45) / ("b" * 45)
+    nested.mkdir(parents=True)
+
+    fail = runner.invoke(app, ["install-hook", str(nested)], env={"COLUMNS": "80"})
+    assert fail.exit_code == 1
+    assert "not a git repository" in " ".join(fail.output.split())
+
+    make_fake_git_repo(nested)
+    ok = runner.invoke(app, ["install-hook", str(nested)], env={"COLUMNS": "80"})
+    assert ok.exit_code == 0
+    assert "Installed" in " ".join(ok.output.split())
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git executable not available")
 def test_end_to_end_git_push_blocked_on_secret_and_allowed_when_clean(tmp_path: Path) -> None:
     """Verify a real `git push` invokes the hook and blocks leaked AWS keys."""
+    # Probe whether git hooks execute in this sandbox before asserting hook-driven blocks.
+    probe_remote = tmp_path / "_probe_remote.git"
+    probe_local = tmp_path / "_probe_local"
+    subprocess.run(["git", "init", "--bare", "-q", str(probe_remote)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(probe_local)], check=True)
+    subprocess.run(["git", "-C", str(probe_local), "config", "user.email", "test@example.com"], check=True)
+    subprocess.run(["git", "-C", str(probe_local), "config", "user.name", "PreShip Test"], check=True)
+    subprocess.run(["git", "-C", str(probe_local), "remote", "add", "origin", str(probe_remote)], check=True)
+    probe_hook = probe_local / ".git" / "hooks" / "pre-push"
+    probe_hook.parent.mkdir(parents=True, exist_ok=True)
+    probe_hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8", newline="\n")
+    os.chmod(probe_hook, 0o755)
+    (probe_local / "probe.txt").write_text("probe\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(probe_local), "add", "probe.txt"], check=True)
+    subprocess.run(["git", "-C", str(probe_local), "commit", "-q", "-m", "probe"], check=True)
+    probe = subprocess.run(
+        ["git", "-C", str(probe_local), "push", "-u", "origin", "main"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if probe.returncode == 0:
+        pytest.skip("git hooks are disabled in this environment")
+
     remote = tmp_path / "remote.git"
     local = tmp_path / "local"
     subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
@@ -184,8 +223,9 @@ def test_end_to_end_git_push_blocked_on_secret_and_allowed_when_clean(tmp_path: 
     combined = blocked.stdout + blocked.stderr
     assert "push blocked" in combined or "AWS_ACCESS_KEY" in combined
 
-    # Replace with clean code and push again
+    # Replace with clean code, leave an untracked scratch file with a fake key, and push again
     (local / "app.py").write_text('print("clean")\n', encoding="utf-8")
+    (local / "scratch_untracked.py").write_text(f'SCRATCH = "{fake_aws}"\n', encoding="utf-8")
     subprocess.run(["git", "-C", str(local), "add", "app.py"], check=True)
     subprocess.run(["git", "-C", str(local), "commit", "--amend", "-q", "-m", "clean commit"], check=True)
 

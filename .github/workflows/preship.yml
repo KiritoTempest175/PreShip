@@ -15,7 +15,8 @@ jobs:
       - name: Run PreShip Composite Action (Self-Audit)
         uses: ./
 
-      - name: Run Unit & Integration Tests
+      - name: Run Lint, Unit & Integration Tests
         run: |
           pip install -e ".[dev]"
+          ruff check preship tests
           pytest -v

@@ -1,4 +1,4 @@
-"""End-to-end CLI tests for preship.cli (Member B)."""
+"""End-to-end CLI tests for preship.cli."""
 
 from __future__ import annotations
 
@@ -42,26 +42,31 @@ def make_clean_repo(root: Path) -> None:
     (root / "app.py").write_text('def greet() -> str:\n    return "hello"\n', encoding="utf-8")
 
 
+def _norm(output: str) -> str:
+    return " ".join(output.split())
+
+
 def test_cli_version() -> None:
     res = runner.invoke(app, ["--version"])
     assert res.exit_code == 0
-    assert __version__ in res.output
+    assert __version__ in _norm(res.output)
 
 
 def test_cli_check_clean_repo_and_html_report_export(tmp_path: Path) -> None:
     make_clean_repo(tmp_path)
-    report_file = tmp_path / "out" / "preship-report.html"
+    report_file = tmp_path / "preship-report.html"
 
     res = runner.invoke(
         app,
-        ["check", str(tmp_path), "--offline", "--html", str(report_file)],
-        env={"COLUMNS": "140"},
+        ["check", str(tmp_path), "--offline", "--html"],
     )
+    out = _norm(res.output)
     assert res.exit_code == 0
-    assert "PreShip Summary" in res.output
-    assert "MIT" in res.output
-    assert "No issues found" in res.output
+    assert "PreShip Summary" in out
+    assert "MIT" in out
+    assert "No issues found" in out
     assert report_file.is_file()
+    assert str(report_file.resolve()) in out
 
     html_text = report_file.read_text(encoding="utf-8")
     assert "<!DOCTYPE html>" in html_text
@@ -70,20 +75,37 @@ def test_cli_check_clean_repo_and_html_report_export(tmp_path: Path) -> None:
     assert "MIT" in html_text
 
 
+def test_cli_check_html_out_overrides_default_destination(tmp_path: Path) -> None:
+    make_clean_repo(tmp_path)
+    custom_report = tmp_path / "out" / "custom.html"
+
+    res = runner.invoke(
+        app,
+        ["check", str(tmp_path), "--offline", "--html", "--html-out", str(custom_report)],
+    )
+    out = _norm(res.output)
+    assert res.exit_code == 0
+    assert custom_report.is_file()
+    assert not (tmp_path / "preship-report.html").exists()
+    assert str(custom_report.resolve()) in out
+
+
 def test_cli_check_fails_when_license_missing(tmp_path: Path) -> None:
     (tmp_path / "README.md").write_text(CLEAN_README, encoding="utf-8")
-    res = runner.invoke(app, ["check", str(tmp_path), "--offline"], env={"COLUMNS": "140"})
+    res = runner.invoke(app, ["check", str(tmp_path), "--offline"])
+    out = _norm(res.output)
     assert res.exit_code == 1
-    assert "MISSING_LICENSE" in res.output
-    assert "FAIL" in res.output
+    assert "MISSING_LICENSE" in out
+    assert "FAIL" in out
 
 
 def test_cli_check_fails_when_readme_missing(tmp_path: Path) -> None:
     (tmp_path / "LICENSE").write_text(MIT_LICENSE, encoding="utf-8")
-    res = runner.invoke(app, ["check", str(tmp_path), "--offline"], env={"COLUMNS": "140"})
+    res = runner.invoke(app, ["check", str(tmp_path), "--offline"])
+    out = _norm(res.output)
     assert res.exit_code == 1
-    assert "MISSING_README" in res.output
-    assert "FAIL" in res.output
+    assert "MISSING_README" in out
+    assert "FAIL" in out
 
 
 def test_cli_check_fails_on_gpl_conflict_and_escapes_html(tmp_path: Path) -> None:
@@ -94,12 +116,13 @@ def test_cli_check_fails_on_gpl_conflict_and_escapes_html(tmp_path: Path) -> Non
     with patch("preship.cli._collect_dependencies", return_value=conflicting_deps):
         res = runner.invoke(
             app,
-            ["check", str(tmp_path), "--offline", "--html", str(report_file)],
-            env={"COLUMNS": "160"},
+            ["check", str(tmp_path), "--offline", "--html-out", str(report_file)],
         )
 
+    out = _norm(res.output)
     assert res.exit_code == 1
-    assert "LICENSE_CONFLICT" in res.output
+    assert "LICENSE_CONFLICT" in out
+    assert str(report_file.resolve()) in out
     html_text = report_file.read_text(encoding="utf-8")
     assert "FAIL" in html_text
     assert "LICENSE_CONFLICT" in html_text
@@ -112,13 +135,24 @@ def test_cli_fix_readme_updates_table_and_handles_missing_readme(tmp_path: Path)
     # Error path when README.md does not exist
     missing = runner.invoke(app, ["fix-readme", str(tmp_path), "--offline"])
     assert missing.exit_code == 1
-    assert "README.md not found" in missing.output
+    assert "README.md not found" in _norm(missing.output)
 
     # Happy path
     make_clean_repo(tmp_path)
     ok = runner.invoke(app, ["fix-readme", str(tmp_path), "--offline"])
     assert ok.exit_code == 0
-    assert "Updated" in ok.output
+    assert "Updated" in _norm(ok.output)
 
     readme_text = (tmp_path / "README.md").read_text(encoding="utf-8")
     assert "| typer | PyPI | MIT |" in readme_text
+
+
+def test_cli_no_cache_flag_accepted_on_check_and_fix_readme(tmp_path: Path) -> None:
+    make_clean_repo(tmp_path)
+    with patch("preship.cli.fetch_license_info", return_value=[Dependency("typer", "PyPI", "MIT")]) as mock_fetch:
+        res_check = runner.invoke(app, ["check", str(tmp_path), "--offline", "--no-cache"])
+        res_fix = runner.invoke(app, ["fix-readme", str(tmp_path), "--offline", "--no-cache"])
+
+    assert res_check.exit_code == 0
+    assert res_fix.exit_code == 0
+    assert all(call.kwargs.get("use_cache") is False for call in mock_fetch.call_args_list)

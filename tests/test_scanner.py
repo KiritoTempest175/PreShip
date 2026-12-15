@@ -1,4 +1,4 @@
-"""Tests for preship.scanner (Member A).
+"""Tests for preship.scanner.
 
 Every fake credential below is assembled at runtime with ``fake()`` so this file never
 contains a secret verbatim. That keeps ``preship check .`` clean on PreShip's own repo
@@ -421,6 +421,27 @@ def test_gitignored_files_are_not_scanned_in_git_repo(tmp_path: Path) -> None:
     assert [(f.file, f.rule_id) for f in findings] == [("app.py", "AWS_ACCESS_KEY")]
 
 
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_tracked_only_skips_untracked_files_and_falls_back_outside_git(tmp_path: Path) -> None:
+    git_repo = tmp_path / "repo"
+    git_repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(git_repo)], check=True)
+    write(git_repo, "tracked.py", f'KEY = "{AWS_KEY}"\n')
+    write(git_repo, "scratch.py", f'SCRATCH = "{AWS_KEY}"\n')
+    subprocess.run(["git", "-C", str(git_repo), "add", "tracked.py"], check=True)
+
+    # Default scan catches both tracked and untracked files
+    assert [f.file for f in scan_repository(git_repo)] == ["scratch.py", "tracked.py"]
+    # tracked_only ignores untracked scratch file
+    assert [f.file for f in scan_repository(git_repo, tracked_only=True)] == ["tracked.py"]
+
+    # Non-git directory falls back to normal walk
+    plain_dir = tmp_path / "plain"
+    plain_dir.mkdir()
+    write(plain_dir, "leak.py", f'KEY = "{AWS_KEY}"\n')
+    assert [f.file for f in scan_repository(plain_dir, tracked_only=True)] == ["leak.py"]
+
+
 def test_finding_rejects_invalid_values() -> None:
     with pytest.raises(ValueError):
         Finding("a.py", 1, "secret", "CRITICAL", "X", "msg")
@@ -437,15 +458,21 @@ runner = CliRunner()
 
 def test_cli_check_fails_on_high_findings(tmp_path: Path) -> None:
     write(tmp_path, "config.py", f'AWS_ACCESS_KEY_ID = "{AWS_KEY}"\n')
-    result = runner.invoke(app, ["check", str(tmp_path)], env={"COLUMNS": "200"})
+    result = runner.invoke(app, ["check", str(tmp_path)])
+    out = " ".join(result.output.split())
     assert result.exit_code == 1
-    assert "AWS_ACCESS_KEY" in result.output
-    assert "FAIL" in result.output
+    assert "AWS_ACCESS_KEY" in out
+    assert "FAIL" in out
     assert AWS_KEY not in result.output
+    assert AWS_KEY not in out
 
 
 def _write_compliant_docs(root: Path) -> None:
-    write(root, "LICENSE", "MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy...")
+    write(
+        root,
+        "LICENSE",
+        "MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy...",
+    )
     write(
         root,
         "README.md",
@@ -458,15 +485,30 @@ def test_cli_check_passes_on_clean_repo(tmp_path: Path) -> None:
     write(tmp_path, "app.py", "print('hello')\n")
     result = runner.invoke(app, ["check", str(tmp_path)])
     assert result.exit_code == 0
-    assert "No issues found" in result.output
+    assert "No issues found" in " ".join(result.output.split())
 
 
 def test_cli_check_passes_with_only_medium_findings(tmp_path: Path) -> None:
     _write_compliant_docs(tmp_path)
     write(tmp_path, "settings.py", fake('DB_PASS', 'WORD = "hunter2', 'hunter2"\n'))
-    result = runner.invoke(app, ["check", str(tmp_path)], env={"COLUMNS": "200"})
+    result = runner.invoke(app, ["check", str(tmp_path)])
     assert result.exit_code == 0
-    assert "GENERIC_CREDENTIAL" in result.output
+    assert "GENERIC_CREDENTIAL" in " ".join(result.output.split())
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_cli_check_tracked_only_ignores_untracked_secret(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    _write_compliant_docs(tmp_path)
+    write(tmp_path, "app.py", "print('ok')\n")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "LICENSE", "README.md", "app.py"], check=True)
+    write(tmp_path, "untracked_scratch.py", f'KEY = "{AWS_KEY}"\n')
+
+    full_res = runner.invoke(app, ["check", str(tmp_path), "--offline"])
+    assert full_res.exit_code == 1
+
+    tracked_res = runner.invoke(app, ["check", str(tmp_path), "--offline", "--tracked-only"])
+    assert tracked_res.exit_code == 0
 
 
 def test_preship_repository_itself_has_zero_findings() -> None:

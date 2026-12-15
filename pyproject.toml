@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "preship-cli"
-version = "0.1.2"
+version = "0.1.3"
 description = "Pre-push safety net: blocks leaked secrets, audits license compliance, and auto-generates README acknowledgements."
 readme = "README.md"
 license = "MIT"
@@ -41,6 +41,7 @@ Issues = "https://github.com/KiritoTempest175/PreShip/issues"
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
+    "ruff>=0.8.0",
     "tomli>=2.0.0",
     "build>=1.2.0",
     "twine>=6.1.0",
@@ -59,3 +60,11 @@ preship = ["rules.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "SIM", "C4", "UP", "PERF", "RUF"]
+ignore = ["B008"]

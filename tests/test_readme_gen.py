@@ -1,9 +1,12 @@
-"""Tests for preship.readme_gen (Member B)."""
+"""Tests for preship.readme_gen."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from typer.testing import CliRunner
+
+from preship.cli import app
 from preship.models import Dependency
 from preship.readme_gen import (
     END_MARKER,
@@ -30,7 +33,8 @@ def test_audit_readme_passes_when_all_required_sections_present(tmp_path: Path) 
         "# Cool Project\n\n"
         "## Installation\n`pip install .`\n\n"
         "## Usage\n`cool run`\n\n"
-        "## License\nMIT\n",
+        "## License\nMIT\n\n"
+        "## Acknowledgements\nBuilt with Typer and Rich.\n",
         encoding="utf-8",
     )
     assert audit_readme(tmp_path) == []
@@ -49,12 +53,32 @@ def test_audit_readme_flags_missing_sections_and_ignores_code_fences(tmp_path: P
         encoding="utf-8",
     )
     findings = audit_readme(tmp_path)
-    assert len(findings) == 2
+    assert len(findings) == 3
     assert all(f.severity == "MEDIUM" and f.rule_id == "MISSING_README_SECTION" for f in findings)
     combined = " ".join(f.message for f in findings)
     assert "Usage" in combined
     assert "License" in combined
-    assert "Acknowledgements" not in combined
+    assert "Acknowledgements" in combined
+
+
+def test_audit_readme_flags_missing_acknowledgements_as_non_blocking_medium(tmp_path: Path) -> None:
+    (tmp_path / "LICENSE").write_text(
+        "MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy...",
+        encoding="utf-8",
+    )
+    (tmp_path / "README.md").write_text(
+        "# App\n\n## Setup\nInstall.\n\n## Usage\nRun.\n\n## License\nMIT\n",
+        encoding="utf-8",
+    )
+    findings = audit_readme(tmp_path)
+    assert len(findings) == 1
+    f = findings[0]
+    assert (f.category, f.severity, f.rule_id) == ("readme", "MEDIUM", "MISSING_README_SECTION")
+    assert "Acknowledgements" in f.message
+
+    result = CliRunner().invoke(app, ["check", str(tmp_path), "--offline"])
+    assert result.exit_code == 0
+    assert "MISSING_README_SECTION" in " ".join(result.output.split())
 
 
 def test_update_acknowledgements_replaces_between_markers_and_is_idempotent(tmp_path: Path) -> None:
